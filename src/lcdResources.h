@@ -1,4 +1,4 @@
-static const unsigned char Terminal6x8[96][5] PROGMEM = {
+static const uint8_t Terminal6x8[96][5] PROGMEM = {
   {0x00, 0x00, 0x00, 0x00, 0x00},      // Code for char  
   {0x00, 0x06, 0x5F, 0x06, 0x00},      // Code for char !
   {0x07, 0x03, 0x00, 0x07, 0x03},      // Code for char "
@@ -197,7 +197,7 @@ static const uint8_t Terminal11x16[96][22] PROGMEM = {
 };
 
 //washing machine image 24 pixels
-static const byte wm24[72] = {
+static const uint8_t wm24[72] = {
     0x00, 0x00, 0x00, 
     0x00, 0x00, 0x00, 
     0xff, 0xff, 0xff, 
@@ -225,7 +225,7 @@ static const byte wm24[72] = {
 };
 
 //washing machine image 32 pixels
-static const byte wm32[128] = {
+static const uint8_t wm32[128] = {
     0x00, 0x00, 0x00, 0x00, 
     0x00, 0x00, 0x00, 0x00, 
     0x7f, 0xff, 0xff, 0xfe, 

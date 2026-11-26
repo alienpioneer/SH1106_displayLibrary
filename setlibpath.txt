@@ -1,0 +1,5 @@
+$arduinoLibs = Join-Path $env:USERPROFILE 'Documents\Arduino\libraries'
+New-Item -ItemType Directory -Force -Path $arduinoLibs | Out-Null
+New-Item -ItemType Junction `
+  -Path (Join-Path $arduinoLibs 'SH1106_monoDisplayLibrary') `
+  -Target 'D:\_DEV_PROJECTS\uC_PROJECTS\__DISPLAYS__\SH-1106_LCD\SH1106_monoDisplayLibrary'
