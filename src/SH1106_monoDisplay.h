@@ -1,29 +1,52 @@
 #ifndef SH1106_monoDisplay_h
 #define SH1106_monoDisplay_h
 
-#pragma once
-#include <Wire.h>
-#include "lcdResources.h"
+#include <stddef.h>
+#include <stdint.h>
+#include "TimeInterface.h"
+#include "I2cInterface.h"
 
-#ifdef MSP430
-#include <Energia.h>
-#else
-#include <Arduino.h>
+#if defined(__AVR__)
+  #include <avr/pgmspace.h>
 #endif
+
+constexpr uint8_t MAX_PAGES{8};
+constexpr uint8_t MAX_LINES{132};
 
 class SH1106_monoDisplay
 {
 public:
-  SH1106_monoDisplay(byte DEV_ADDR);
-#ifdef WEMOS
-  SH1106_monoDisplay(byte DEV_ADDR,uint8_t scl, uint8_t sda );
-#endif
+
+  struct AsciiFontView
+  {
+    const uint8_t* data; // first byte address
+    size_t glyphCount; // number of characters stored in the table
+    size_t bytesPerGlyph; // number of bytes occupied by one character’s bitmap
+    uint8_t firstCharacterCode; // character code at table index 0 (32 for space ascii)
+
+    uint8_t readByte(size_t offset) const
+    {
+  #if defined(__AVR__)
+      return pgm_read_byte(data + offset);
+  #else
+      return data[offset];
+  #endif
+    }
+
+    uint8_t readGlyphByte(size_t glyphIndex, size_t byteIndex) const
+    {
+      return readByte(glyphIndex * bytesPerGlyph + byteIndex);
+    }
+  };
+
+  SH1106_monoDisplay(I2cInterface& i2cImpl, TimeInterface& timeImpl)
+    : m_i2c{i2cImpl}, m_time{timeImpl} {};
     
   void setPageColumn(const uint8_t page, const uint8_t column);
-  void setPageAddress(uint8_t page);
-  void setColumnAddress(uint8_t column);
+  void setPage(uint8_t page);
+  void setColumn(uint8_t column);
   
-  void setDC_DC();
+  void setupDC();
   void setDisplayOff(bool onOff);
   void setReverseDisplay(bool reverse);
   void flipHorizontal(bool remap);
@@ -37,30 +60,28 @@ public:
   void drawBar(uint8_t page, uint8_t column, uint8_t offset, uint8_t len, int del );
   void drawBar16(uint8_t page, uint8_t column, uint8_t len, int del );
 
-  void drawText(uint8_t column, uint8_t page, String text);
-  void drawText16(uint8_t column, uint8_t page, String text);
-  void drawTextWithOutline(uint8_t col, uint8_t page, String text, bool reverse);
+  void drawText(uint8_t column, uint8_t page, const char* text, const AsciiFontView& font);
+  void drawText16(uint8_t column, uint8_t page, const char* text, const AsciiFontView& font);
+  void drawTextWithOutline(uint8_t col, uint8_t page, const char* text, const AsciiFontView& font, bool reverse);
 
-  void drawImage(uint8_t column, uint8_t page, uint8_t width, uint8_t height,const byte* img);
-
+  void drawImage(uint8_t column, uint8_t page, uint8_t width, uint8_t height,const uint8_t* img);
   void drawNumber(uint8_t column, uint8_t page, int number);
-
   void drawLine(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1);
 
 private:
-  void writePixel(uint8_t x, uint8_t y);
-  void writeRamByte(byte data);
-  void sendCommand(byte command);
-  void startReadModify();
-  void endReadModify();
-  size_t readRamData(uint8_t page, uint8_t column, uint8_t* buffer, size_t length);
+  void drawPixel(uint8_t x, uint8_t y);
+  void writeRamByte(uint8_t data);
+  void sendCommand(uint8_t command);
+  size_t readRamData(uint8_t page, uint8_t column, size_t length);
   uint8_t flipBits(uint8_t number);
 
+  void startReadCommand();
+  void endReadCommand();
+
 private:
-  byte m_address;
-  uint8_t MAX_PAGES{8};
-  uint8_t MAX_LINES{132};
-  uint8_t readBuffer[132 * 8] = {};
+  uint8_t m_readBuffer[MAX_LINES * MAX_PAGES] = {};
+  I2cInterface& m_i2c;
+  TimeInterface& m_time;
 };
 
 #endif

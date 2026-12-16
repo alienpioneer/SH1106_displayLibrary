@@ -1,65 +1,183 @@
 #include "SH1106_monoDisplay.h"
+#include "stdlib.h"
 
-SH1106_monoDisplay::SH1106_monoDisplay(byte DEV_ADDR)
-  : m_address{DEV_ADDR}
+// --------------------------------------- Essentials -------------------------------------------------------
+
+void SH1106_monoDisplay::setPage(uint8_t page)
 {
-  Wire.begin();
-#ifdef MSP430
-  Wire.setModule(0);
-#endif
-  // Set i2c cloack from the default 100KHz to 400 kHz
-  Wire.setClock(400000); 
-  Wire.begin();
+  if (page >= MAX_PAGES)
+  {
+    return;
+  }
+
+  uint8_t buffer[2];
+  buffer[0] = 0x00;
+  buffer[1] = 0xB0+page;
+  m_i2c.write(buffer, 2);
+}
+
+void SH1106_monoDisplay::setColumn(uint8_t col)
+{
+  uint8_t col_LOW = static_cast<uint8_t>(col&0x0F);
+  uint8_t col_HIGH = static_cast<uint8_t>(((col>>4)&0x0F) + 0x10);
+
+  uint8_t buffer[3];
+
+  buffer[0] = 0x00;
+  buffer[1] = col_LOW;
+  buffer[2] = col_HIGH;
+
+  m_i2c.write(buffer, 3);
+}
+
+void SH1106_monoDisplay::setPageColumn(uint8_t page, uint8_t column)
+{
+  if (page >= MAX_PAGES)
+  {
+    return;
+  }
+
+  uint8_t col_LOW = static_cast<uint8_t>(column & 0x0F);
+  uint8_t col_HIGH = static_cast<uint8_t>(((column>>4) & 0x0F) + 0x10);
+
+  uint8_t buffer[4];
+
+  buffer[0] = 0x00;
+  buffer[1] = 0xB0+page;
+  buffer[2] = col_LOW;
+  buffer[3] = col_HIGH;
+
+  m_i2c.write(buffer, 4);
+}
+
+void SH1106_monoDisplay::writeRamByte(uint8_t data)
+{
+  uint8_t buffer[2];
+
+  buffer[0] = 0x40;
+  buffer[1] = data;
+
+  m_i2c.write(buffer, 2);
+}
+
+/*
+Sends a single command byte
+*/
+void SH1106_monoDisplay::sendCommand(uint8_t command)
+{  
+  uint8_t buffer[2];
+
+  buffer[0] = 0x40;
+  buffer[1] = command;
+
+  m_i2c.write(buffer, 2);
 }
 
 
-#ifdef WEMOS
-SH1106_monoDisplay::SH1106_monoDisplay(byte DEV_ADDR, uint8_t sda, uint8_t scl)
-  : m_address{DEV_ADDR}
+size_t SH1106_monoDisplay::readRamData(uint8_t page, uint8_t column, size_t length)
 {
-  Wire.begin(sda,scl);
+  if (length >= MAX_LINES*MAX_PAGES)
+  {
+    return 0;
+  }
+
+  size_t bytesRead = 0;
+  setPageColumn(page, column);
+
+  uint8_t buffer[1];
+  buffer[0] = 0x40; //01000000 - ram opperation command
+  m_i2c.write(buffer, 1);                
+
+  return m_i2c.read(m_readBuffer, length);
 }
-#endif
 
 
-void SH1106_monoDisplay::setDC_DC()
+// --------------------------------------- Clearing -------------------------------------------------------
+
+void SH1106_monoDisplay::clearPage(uint8_t column, uint8_t page)
+{
+  setPageColumn(page, column);
+
+  uint8_t bytesToWrite = MAX_LINES-column;
+  uint8_t buffer[bytesToWrite+1];
+
+  buffer[0] = 0x40;
+
+  for(uint8_t i=1; i < bytesToWrite+1; i++)
+  { 
+    buffer[i] = 0x00;
+  }
+
+  m_i2c.write(buffer, bytesToWrite+1);
+}
+
+void SH1106_monoDisplay::clearRow(int8_t column, uint8_t page, uint8_t len)
+{
+  //clears one page row from the coordinated for the specified length
+  setPageColumn(page, column);
+
+  for(uint8_t j=column;j<column+len;j++)
+  {
+    writeRamByte(0x00);
+  }
+}
+
+void SH1106_monoDisplay::clearScreen()
+{
+  for(uint8_t i = 0; i < MAX_PAGES; i++)
+  {
+    clearPage(0, i);
+  }
+}
+
+// --------------------------------------- Operations -------------------------------------------------------
+
+void SH1106_monoDisplay::setupDC()
 {
   // 1. Turn display off and enable the charge pump
-  Wire.beginTransmission(m_address);  
-  Wire.write(0x00);      // Co=0: All following bytes in this transmission are commands
-  Wire.write(0xAE);      // Display OFF
-  Wire.write(0xAD);      // DC-DC Control Mode
-  Wire.write(0x8B);      // Pump ON 
-  Wire.endTransmission(); // Flushes the buffer and executes the I2C transaction
+  uint8_t buffer[4];
+  buffer[0] = 0x00;     // Co=0: All following bytes in this transmission are commands
+  buffer[1] = 0xAE;     // Display OFF     
+  buffer[2] = 0xAD;     // DC-DC Control Mode
+  buffer[3] = 0x8B;     // Pump ON 
 
+  m_i2c.write(buffer, 4);
+  
   // Allow the hardware charge pump voltage to stabilize
-  delay(20);
+  m_time.waitMs(20);
 
   clearScreen();
 
   // 2. Turn the display on
-  Wire.beginTransmission(m_address);
-  Wire.write(0x00);      // Co=0: Command stream
-  Wire.write(0xAF);      // Display ON
-  Wire.endTransmission(); // Execute the I2C transaction
+  buffer[0] = 0x00;      // Co=0: Command stream
+  buffer[1] = 0xAF;      // Display ON
+  m_i2c.write(buffer, 2);
 
-  delay(100); // necessary according to the docs
+  m_time.waitMs(100); // necessary according to the docs
 }
 
 void SH1106_monoDisplay::setReverseDisplay(bool reverse)
 {
   if (reverse == true)
+  {
     sendCommand(0xA5);
+  }
   else
+  {
     sendCommand(0xA4);
+  }
 }
 
 void SH1106_monoDisplay::setDisplayOff(bool off)
 {
   if (off == true)
+  {
     sendCommand(0xAE);     // display off
+  }
   else
+  {
     sendCommand(0xAF);     // display on
+  }
 }
 
 void SH1106_monoDisplay::flipHorizontal(bool remap)
@@ -89,193 +207,56 @@ void SH1106_monoDisplay::flipVertical(bool flip)
 void SH1106_monoDisplay::blinkDisplay(uint8_t del1ms, uint8_t del2ms)
 {
   setDisplayOff(true);
-  delay(del1ms);
+  m_time.waitMs(del1ms);
   setDisplayOff(false);
-  delay(del2ms);
-}
-
-void SH1106_monoDisplay::setPageAddress(uint8_t page)
-{
-  if (page >= MAX_PAGES)
-  {
-    return;
-  }
-
-  Wire.beginTransmission(m_address);
-  Wire.write(0x00);
-  Wire.write(0xB0+page);
-  Wire.endTransmission();
-
-}
-
-void SH1106_monoDisplay::setColumnAddress(uint8_t col)
-{
-  uint8_t col_LOW = static_cast<uint8_t>(col&0x0F);
-  uint8_t col_HIGH = static_cast<uint8_t>(((col>>4)&0x0F) + 0x10);
-
-  Wire.beginTransmission(m_address);        // send column
-  Wire.write(0x00);
-  Wire.write(col_LOW);
-  Wire.write(col_HIGH);
-  Wire.endTransmission();
-}
-
-void SH1106_monoDisplay::setPageColumn(uint8_t page, uint8_t column)
-{
-  if (page >= MAX_PAGES)
-  {
-    return;
-  }
-
-  uint8_t col_LOW = static_cast<uint8_t>(column & 0x0F);
-  uint8_t col_HIGH = static_cast<uint8_t>(((column>>4) & 0x0F) + 0x10);
-
-  Wire.beginTransmission(m_address); 
-
-  Wire.write(0x00);       
-  Wire.write(0xB0+page); // send page
-  Wire.write(col_LOW);  // send column low
-  Wire.write(col_HIGH);
-
-  Wire.endTransmission();
-}
-
-void SH1106_monoDisplay::writeRamByte(byte data){
-  Wire.beginTransmission(m_address);  
-  Wire.write(0x40);
-  Wire.write(data);
-  Wire.endTransmission();
-}
-
-/*
-Sends a single command byte
-*/
-void SH1106_monoDisplay::sendCommand(byte command)
-{  
-  //sends single command                
-  Wire.beginTransmission(m_address);      
-  Wire.write(0x00);
-  Wire.write(command);
-  Wire.endTransmission();
-}
-
-/*
-TODO take into account the 32 bytes buffer for Wire library
-*/
-size_t SH1106_monoDisplay::readRamData(uint8_t page, uint8_t column, uint8_t* buffer, size_t length)
-{
-  if (length >= MAX_LINES*MAX_PAGES)
-  {
-    return 0;
-  }
-
-  size_t bytesRead = 0;
-  setPageColumn(page, column);
-
-  Wire.beginTransmission(m_address);  
-  Wire.write(0x40);                   //01000000 - ram opperation command
-  Wire.endTransmission();
-  Wire.requestFrom(m_address, length);
-
-  while (Wire.available())
-  {
-    buffer[bytesRead] = Wire.read(); // read one byte
-    bytesRead++;
-  }
-
-  Wire.endTransmission();
-  return bytesRead;
+  m_time.waitMs(del2ms);
 }
 
 /* - enter read modify mode - only write commands are incremental
     - must be followed by end read modify command
     - usual operation:
             - set address;
-            - startReadModify();
+            - startReadCommand();
         ->   - dummy read;
       |     - read;
         ---  - write;
-            - endReadModify();
+            - endReadCommand();
 */
-void SH1106_monoDisplay::startReadModify(){
-
+void SH1106_monoDisplay::startReadCommand()
+{
   sendCommand(0xE0);
+  readRamData(0, 0, 1);  // dummy read
 }
 
-void SH1106_monoDisplay::endReadModify(){
+void SH1106_monoDisplay::endReadCommand()
+{
   sendCommand(0xEE);
 }
 
+
+// --------------------------------------- Drawing -------------------------------------------------------
+
 /*
-Write a pixel at the exact (x,y) position,
+Draw a pixel at the exact (x,y) position
 (0,0) position is at the top left
 */
-void SH1106_monoDisplay::writePixel(uint8_t x, uint8_t y)
+void SH1106_monoDisplay::drawPixel(uint8_t x, uint8_t y)
 {
-  byte ram_data;
+  uint8_t ram_data;
   uint8_t page = y/8;
   uint8_t pixel_page_pos = y%8;
-  setPageAddress(page);
-  setColumnAddress(x);
-  startReadModify();
-  uint8_t data;
-  readRamData(page, x, &data, 1);              // dummy read
-  ram_data = readRamData(page, x, &data, 1);
-  writeRamByte((0x01<<pixel_page_pos)|ram_data);
-  endReadModify();
+
+  setPage(page);
+  setColumn(x);
+  startReadCommand();
+
+  readRamData(page, x, 1);
+  writeRamByte((0x01<<pixel_page_pos)|m_readBuffer[0]);
+
+  endReadCommand();
 }
 
-void SH1106_monoDisplay::clearScreen()
-{
-  for(uint8_t i = 0; i < MAX_PAGES; i++)
-  {
-    clearPage(0, i);
-  }
-}
-
-
-void SH1106_monoDisplay::clearPage(uint8_t column, uint8_t page)
-{
-  setPageColumn(page, column);
-
-  uint8_t bytesToWrite = MAX_LINES-column;
-  uint8_t WIRE_PAYLOAD_SIZE = 30;
-  uint8_t chunkSize;
-
-  while (bytesToWrite)
-  {
-    chunkSize = bytesToWrite > WIRE_PAYLOAD_SIZE ? WIRE_PAYLOAD_SIZE : bytesToWrite;
-
-    Wire.beginTransmission(m_address);  
-    Wire.write(0x40);
-
-    for(uint8_t i=0; i < chunkSize; i++)
-    { 
-      Wire.write(0x00);
-    }
-
-    Wire.endTransmission();
-    bytesToWrite -= chunkSize;
-  }
-
-  // for(uint8_t j=column; j<LINES; j++)
-  // {
-  //   writeRamByte(0x00);
-  // }
-}
-
-void SH1106_monoDisplay::clearRow(int8_t column, uint8_t page, uint8_t len)
-{
-  //clears one page row from the coordinated for the specified length
-  setPageColumn(page, column);
-
-  for(uint8_t j=column;j<column+len;j++)
-  {
-    writeRamByte(0x00);
-  }
-}
-
-void SH1106_monoDisplay::drawBar(uint8_t page, uint8_t col, uint8_t offset, uint8_t len, int del )
+void SH1106_monoDisplay::drawBar(uint8_t page, uint8_t col, uint8_t offset, uint8_t len, int delay )
 {
   // draw a progress bar with the specified delay
   
@@ -284,70 +265,102 @@ void SH1106_monoDisplay::drawBar(uint8_t page, uint8_t col, uint8_t offset, uint
   for(uint8_t j=0;j<len;j++)
   {
     writeRamByte(0xFF);
-    delay(del);
+    m_time.waitMs(delay);
   }
 }
 
-void SH1106_monoDisplay::drawBar16(uint8_t page, uint8_t col, uint8_t len, int del )
+void SH1106_monoDisplay::drawBar16(uint8_t page, uint8_t col, uint8_t len, int delay )
 {
   // draw a progress bar on two pages (rows) with the specified delay
   
-  setPageAddress(page);
-  setColumnAddress(col);
+  setPage(page);
+  setColumn(col);
 
   for(uint8_t j=0;j<len;j++)
   {
-    setPageAddress(page);
-    setColumnAddress(col);
+    setPage(page);
+    setColumn(col);
     writeRamByte(0xFF);
-    setPageAddress(page+1);
-    setColumnAddress(col);
+    setPage(page+1);
+    setColumn(col);
     writeRamByte(0xFF);
     col++;
-    delay(del);
+    m_time.waitMs(delay);
   }
 }
 
-void SH1106_monoDisplay::drawText(uint8_t col, uint8_t page, String text)
+void SH1106_monoDisplay::drawText(uint8_t col, uint8_t page, const char* text, const AsciiFontView& font)
 {
-  uint8_t maxLen = text.length();       //drop end line character - \0
-  //clearPage(page,col);
-  setPageAddress(page);
-  setColumnAddress(col);
-
-  for(uint8_t i=0;i<maxLen;i++ )
+  if (text == nullptr)
   {
-    for(uint8_t j =0;j<5;j++)
+    return;
+  }
+
+  setPageColumn(page, col);
+
+  for(size_t i=0; text[i] != '\0'; i++ )     // Draw every character from text
+  {
+    const uint8_t code = static_cast<uint8_t>(text[i]);
+    if (code < font.firstCharacterCode)
     {
-      uint8_t info = pgm_read_word_near(&(Terminal6x8[int(text[i])-32][j]));
-      writeRamByte(info);    
+      continue;
+    } 
+
+    const size_t glyphIndex = code - font.firstCharacterCode;
+    if (glyphIndex >= font.glyphCount)
+    {
+      continue;
+    } 
+
+    for(uint8_t j =0; j<font.bytesPerGlyph; j++) // Draw every character from text
+    {
+      const uint8_t data = font.readGlyphByte(glyphIndex, j);
+      writeRamByte(data);    
     }
   }
 }
 
-void SH1106_monoDisplay::drawTextWithOutline(uint8_t col, uint8_t page, String text, bool reverse)
+void SH1106_monoDisplay::drawTextWithOutline(uint8_t col, uint8_t page, const char* text, const AsciiFontView& font, bool reverse)
 {
-  uint8_t maxLen = text.length();       //drop end line character - \0
-  //clearPage(page,col);
-  setPageAddress(page);
+  if (text == nullptr)
+  {
+    return;
+  }
+
+  setPageColumn(page, col-1);
 
   if (reverse)
   {
-    setColumnAddress(col-1);
     writeRamByte(0xFF);
   }
   else
   {
-    setColumnAddress(col-1);
     writeRamByte(0x00);
-    setColumnAddress(col);
+    setColumn(col);
   }
 
-  for(uint8_t i=0;i<maxLen;i++ )
+  for(size_t i=0; text[i] != '\0'; i++ )  // Draw every character from text
   {
-    for(uint8_t j =0;j<5;j++)
+
+    const uint8_t code = static_cast<uint8_t>(text[i]);
+    if (code < font.firstCharacterCode)
     {
-      uint8_t data = pgm_read_word_near(&(Terminal6x8[int(text[i])-32][j]));
+      continue;
+    } 
+
+    const size_t glyphIndex = code - font.firstCharacterCode;
+    if (glyphIndex >= font.glyphCount)
+    {
+      continue;
+    } 
+
+    // Compute the current character glyph offset
+    const uint8_t* currentGlyph = font.data + glyphIndex * font.bytesPerGlyph;
+
+    for(uint8_t j =0; j<font.bytesPerGlyph; j++) // Draw glyph
+    {
+      uint8_t data = font.readGlyphByte(glyphIndex, j);
+
       if (reverse)
       {
         data = flipBits(data);
@@ -368,36 +381,48 @@ void SH1106_monoDisplay::drawTextWithOutline(uint8_t col, uint8_t page, String t
     
 }
 
-void SH1106_monoDisplay::drawText16(uint8_t col, uint8_t page, String text)
+void SH1106_monoDisplay::drawText16(uint8_t col, uint8_t page, const char* text, const AsciiFontView& font)
 {
-  uint8_t maxLen = text.length();   //drop end line character - \0
-  uint8_t i=0;
-  uint8_t j=0;
-  uint8_t l=0;
-
-  //clearPage(page,col);
-  //clearPage(page+1,col);
-
-  setPageAddress(page);
-  setColumnAddress(col);
-
-  for(l=0;l<maxLen;l++)
+  if (text == nullptr)
   {
-    i = uint8_t(text[l])-32;
-    for(j =0;j<22;j=j+2)
+    return;
+  }
+
+  setPageColumn(page, col);
+
+  for(size_t i=0; text[i] != '\0'; i++)
+  {
+    const uint8_t code = static_cast<uint8_t>(text[i]);
+    if (code < font.firstCharacterCode)
     {
-      setPageAddress(page);
-      setColumnAddress(col);
-      writeRamByte(pgm_read_word_near(&Terminal11x16[i][j]));
-      setPageAddress(page+1);
-      setColumnAddress(col);
-      writeRamByte(pgm_read_word_near(&Terminal11x16[i][j+1]));
+      continue;
+    } 
+
+    const size_t glyphIndex = code - font.firstCharacterCode;
+    if (glyphIndex >= font.glyphCount)
+    {
+      continue;
+    } 
+
+    // Compute the current character glyph offset
+    const uint8_t* currentGlyph = font.data + glyphIndex * font.bytesPerGlyph;
+
+    for(size_t j =0; j<font.bytesPerGlyph; j=j+2)
+    {
+      setPageColumn(page, col);
+      uint8_t data = font.readGlyphByte(glyphIndex, j);
+      writeRamByte(data);
+
+      setPageColumn(page+1, col);
+      data = font.readGlyphByte(glyphIndex, j+1);
+      writeRamByte(data);
+
       col++;
     } 
   }
 }
 
-void SH1106_monoDisplay::drawImage(uint8_t col, uint8_t page, uint8_t width, uint8_t height,const byte* img )
+void SH1106_monoDisplay::drawImage(uint8_t col, uint8_t page, uint8_t width, uint8_t height, const uint8_t* img )
 {
   // height is in bytes 
   // width is in bits
@@ -407,11 +432,11 @@ void SH1106_monoDisplay::drawImage(uint8_t col, uint8_t page, uint8_t width, uin
   {
     for(uint8_t h =0; h<height ; h++)
     {
-      setColumnAddress(col+w);
-      setPageAddress(page-h);
+      setColumn(col+w);
+      setPage(page-h);
       writeRamByte(0x00); 
-      setColumnAddress(col+w);
-      setPageAddress(page-h);
+      setColumn(col+w);
+      setPage(page-h);
       writeRamByte(img[i]);
       i++;
      }
@@ -433,7 +458,7 @@ void SH1106_monoDisplay::drawLine(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1
 
   while(1)
   {
-    writePixel(x0,y0);
+    drawPixel(x0,y0);
     if (x0==x1 && y0==y1) return;
     e2 = err<<1;
     if (e2 > -delta_y){ err = err - delta_y; x0 = x0 + slope_x;}
