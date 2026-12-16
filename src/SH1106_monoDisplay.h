@@ -65,8 +65,8 @@ public:
   void drawTextWithOutline(uint8_t col, uint8_t page, const char* text, const AsciiFontView& font, bool reverse);
 
   void drawImage(uint8_t column, uint8_t page, uint8_t width, uint8_t height,const uint8_t* img);
-  void drawNumber(uint8_t column, uint8_t page, int number);
   void drawLine(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1);
+  // void drawNumber(uint8_t column, uint8_t page, int number);
 
 private:
   void drawPixel(uint8_t x, uint8_t y);

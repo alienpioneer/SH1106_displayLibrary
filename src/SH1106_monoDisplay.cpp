@@ -73,7 +73,9 @@ void SH1106_monoDisplay::sendCommand(uint8_t command)
   m_i2c.write(buffer, 2);
 }
 
-
+/*
+TODO
+*/
 size_t SH1106_monoDisplay::readRamData(uint8_t page, uint8_t column, size_t length)
 {
   if (length >= MAX_LINES*MAX_PAGES)
@@ -81,7 +83,7 @@ size_t SH1106_monoDisplay::readRamData(uint8_t page, uint8_t column, size_t leng
     return 0;
   }
 
-  size_t bytesRead = 0;
+  // size_t bytesRead = 0;
   setPageColumn(page, column);
 
   uint8_t buffer[1];
@@ -242,18 +244,21 @@ Draw a pixel at the exact (x,y) position
 */
 void SH1106_monoDisplay::drawPixel(uint8_t x, uint8_t y)
 {
-  uint8_t ram_data;
   uint8_t page = y/8;
   uint8_t pixel_page_pos = y%8;
 
-  setPage(page);
-  setColumn(x);
+  setPageColumn(page, x);
   startReadCommand();
 
-  readRamData(page, x, 1);
-  writeRamByte((0x01<<pixel_page_pos)|m_readBuffer[0]);
+  size_t nb_bytes_read = readRamData(page, x, 1);
 
   endReadCommand();
+
+  if (nb_bytes_read >=1)
+  {
+    writeRamByte((0x01<<pixel_page_pos)|m_readBuffer[0]);
+  }
+  // TODO Update errno code in case of failure?
 }
 
 void SH1106_monoDisplay::drawBar(uint8_t page, uint8_t col, uint8_t offset, uint8_t len, int delay )
@@ -354,9 +359,6 @@ void SH1106_monoDisplay::drawTextWithOutline(uint8_t col, uint8_t page, const ch
       continue;
     } 
 
-    // Compute the current character glyph offset
-    const uint8_t* currentGlyph = font.data + glyphIndex * font.bytesPerGlyph;
-
     for(uint8_t j =0; j<font.bytesPerGlyph; j++) // Draw glyph
     {
       uint8_t data = font.readGlyphByte(glyphIndex, j);
@@ -404,9 +406,6 @@ void SH1106_monoDisplay::drawText16(uint8_t col, uint8_t page, const char* text,
       continue;
     } 
 
-    // Compute the current character glyph offset
-    const uint8_t* currentGlyph = font.data + glyphIndex * font.bytesPerGlyph;
-
     for(size_t j =0; j<font.bytesPerGlyph; j=j+2)
     {
       setPageColumn(page, col);
@@ -432,11 +431,10 @@ void SH1106_monoDisplay::drawImage(uint8_t col, uint8_t page, uint8_t width, uin
   {
     for(uint8_t h =0; h<height ; h++)
     {
-      setColumn(col+w);
-      setPage(page-h);
+      setPageColumn(page-h, col+w);
       writeRamByte(0x00); 
-      setColumn(col+w);
-      setPage(page-h);
+
+      setPageColumn(page-h, col+w);
       writeRamByte(img[i]);
       i++;
      }
@@ -484,7 +482,7 @@ uint8_t SH1106_monoDisplay::flipBits(uint8_t number)
 	return flipped_number;
 }
 
-void SH1106_monoDisplay::drawNumber(uint8_t column, uint8_t page, int number)
-{
-  // TODO
-}
+// void SH1106_monoDisplay::drawNumber(uint8_t column, uint8_t page, int number)
+// {
+//   // TODO
+// }
