@@ -1,4 +1,4 @@
-#include "SH1106_monoDisplay.h"
+#include "include/SH1106_monoDisplay.h"
 #include "stdlib.h"
 
 // --------------------------------------- Essentials -------------------------------------------------------
@@ -132,12 +132,12 @@ void SH1106_monoDisplay::clearPage(uint8_t column, uint8_t page)
 
 }
 
-void SH1106_monoDisplay::clearRow(int8_t column, uint8_t page, uint8_t len)
+void SH1106_monoDisplay::clearRow(int8_t column, uint8_t page, uint8_t length_columns)
 {
   //clears one page row from the coordinated for the specified length
   setPageColumn(page, column);
 
-  for(uint8_t j=column;j<column+len;j++)
+  for(uint8_t j = column; j < (column+length_columns); j++)
   {
     writeRamByte(0x00);
   }

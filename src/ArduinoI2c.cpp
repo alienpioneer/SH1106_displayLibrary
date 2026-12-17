@@ -1,4 +1,4 @@
-#include "ArduinoI2c.h"
+#include "include/ArduinoI2c.h"
 #include <Wire.h>
 
 ArduinoI2c::ArduinoI2c(uint8_t device_address, int sda = -1, int scl = -1)

@@ -8,6 +8,8 @@
 
 #if defined(__AVR__)
   #include <avr/pgmspace.h>
+  #include "ArduinoI2c.h"
+  #include "ArduinoDelay.h"
 #endif
 
 constexpr uint8_t MAX_DISPLAY_PAGES{8};
