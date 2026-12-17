@@ -10,8 +10,8 @@
   #include <avr/pgmspace.h>
 #endif
 
-constexpr uint8_t MAX_PAGES{8};
-constexpr uint8_t MAX_LINES{132};
+constexpr uint8_t MAX_DISPLAY_PAGES{8};
+constexpr uint8_t MAX_DISPLAY_LINES{132};
 
 class SH1106_monoDisplay
 {
@@ -79,7 +79,7 @@ private:
   void endReadCommand();
 
 private:
-  uint8_t m_readBuffer[MAX_LINES * MAX_PAGES] = {};
+  uint8_t m_readBuffer[MAX_DISPLAY_LINES * MAX_DISPLAY_PAGES] = {};
   I2cInterface& m_i2c;
   TimeInterface& m_time;
 };

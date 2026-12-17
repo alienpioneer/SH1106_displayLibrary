@@ -18,34 +18,37 @@ ArduinoI2c::ArduinoI2c(uint8_t device_address, int sda = -1, int scl = -1)
 #endif
 }
 
-bool ArduinoI2c::write(const uint8_t* buffer, size_t length)
+bool ArduinoI2c::write(const uint8_t* buffer, uint8_t length)
 {
   uint8_t bytesToWrite = length;
   uint8_t chunkSize = 0;
 
   // Count one byte for the address
   const uint8_t WIRE_PAYLOAD_SIZE = MAX_BUFFER_SIZE-1;
+  uint8_t chunkStart = 0;
 
   while (bytesToWrite)
   {
     chunkSize = (bytesToWrite > WIRE_PAYLOAD_SIZE) ? WIRE_PAYLOAD_SIZE : bytesToWrite;
 
+    // Open buffer and write address as the first byte
     Wire.beginTransmission(m_address);  
 
-    for(uint8_t i=0; i < chunkSize; i++)
+    for(uint8_t i = 0; i < chunkSize; i++)
     { 
-      Wire.write(buffer[i]);
+      Wire.write(buffer[chunkStart+i]);
     }
 
     Wire.endTransmission();
 
     bytesToWrite -= chunkSize;
+    chunkStart += chunkSize;
   }
 
   return true;
 }
 
-size_t ArduinoI2c::read(uint8_t* buffer, size_t length)
+size_t ArduinoI2c::read(uint8_t* buffer, uint8_t length)
 {
   // TODO
   // If length depasses max buffer , split the payload in chunks

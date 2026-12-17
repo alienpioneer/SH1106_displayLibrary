@@ -5,7 +5,7 @@
 
 void SH1106_monoDisplay::setPage(uint8_t page)
 {
-  if (page >= MAX_PAGES)
+  if (page >= MAX_DISPLAY_PAGES)
   {
     return;
   }
@@ -32,7 +32,7 @@ void SH1106_monoDisplay::setColumn(uint8_t col)
 
 void SH1106_monoDisplay::setPageColumn(uint8_t page, uint8_t column)
 {
-  if (page >= MAX_PAGES)
+  if (page >= MAX_DISPLAY_PAGES)
   {
     return;
   }
@@ -67,7 +67,7 @@ void SH1106_monoDisplay::sendCommand(uint8_t command)
 {  
   uint8_t buffer[2];
 
-  buffer[0] = 0x40;
+  buffer[0] = 0x00;
   buffer[1] = command;
 
   m_i2c.write(buffer, 2);
@@ -78,7 +78,7 @@ TODO
 */
 size_t SH1106_monoDisplay::readRamData(uint8_t page, uint8_t column, size_t length)
 {
-  if (length >= MAX_LINES*MAX_PAGES)
+  if (length >= MAX_DISPLAY_LINES*MAX_DISPLAY_PAGES)
   {
     return 0;
   }
@@ -98,19 +98,38 @@ size_t SH1106_monoDisplay::readRamData(uint8_t page, uint8_t column, size_t leng
 
 void SH1106_monoDisplay::clearPage(uint8_t column, uint8_t page)
 {
+  const uint8_t I2C_MAX_BUFFER_SIZE = m_i2c.getBufferSize();
+  // One byte from the max buffer is reserved for the address
+  uint8_t buffer[I2C_MAX_BUFFER_SIZE-1];
+
   setPageColumn(page, column);
 
-  uint8_t bytesToWrite = MAX_LINES-column;
-  uint8_t buffer[bytesToWrite+1];
+  // Total data to be sent, without commands bytes
+  uint8_t bytesToWrite = MAX_DISPLAY_LINES-column;
 
-  buffer[0] = 0x40;
+  // One byte is used by the address and one for the command
+  const uint8_t WIRE_PAYLOAD_SIZE = I2C_MAX_BUFFER_SIZE-2;
 
-  for(uint8_t i=1; i < bytesToWrite+1; i++)
-  { 
-    buffer[i] = 0x00;
+  uint8_t chunkSize = 0;
+
+  while (bytesToWrite)
+  {
+    chunkSize = (bytesToWrite > WIRE_PAYLOAD_SIZE) ? WIRE_PAYLOAD_SIZE : bytesToWrite;
+
+    // The command
+    buffer[0] = 0x40;
+
+    for(uint8_t i = 1; i <= chunkSize; i++)
+    { 
+      buffer[i] = 0x00;
+    }
+
+    // Send the chunk and the command
+    m_i2c.write(buffer, chunkSize+1);
+
+    bytesToWrite -= chunkSize;
   }
 
-  m_i2c.write(buffer, bytesToWrite+1);
 }
 
 void SH1106_monoDisplay::clearRow(int8_t column, uint8_t page, uint8_t len)
@@ -126,13 +145,14 @@ void SH1106_monoDisplay::clearRow(int8_t column, uint8_t page, uint8_t len)
 
 void SH1106_monoDisplay::clearScreen()
 {
-  for(uint8_t i = 0; i < MAX_PAGES; i++)
+  for(uint8_t i = 0; i < MAX_DISPLAY_PAGES; i++)
   {
     clearPage(0, i);
   }
 }
 
 // --------------------------------------- Operations -------------------------------------------------------
+
 
 void SH1106_monoDisplay::setupDC()
 {
@@ -184,18 +204,18 @@ void SH1106_monoDisplay::setDisplayOff(bool off)
 
 void SH1106_monoDisplay::flipHorizontal(bool remap)
 {
+  //revert screen left->right
+       
   if (remap == true)
-  {
     sendCommand(0xA1);  //setSegmentRemap
-  }
   else
-  {
     sendCommand(0xA0);
-  }
 }
 
 void SH1106_monoDisplay::flipVertical(bool flip)
 { 
+  //revert screen left->right
+      
   if (flip == true)
   {
     sendCommand(0xC8);   //setSegmentRemap reverse
@@ -204,6 +224,7 @@ void SH1106_monoDisplay::flipVertical(bool flip)
   {
     sendCommand(0xC0);
   }
+    
 }
 
 void SH1106_monoDisplay::blinkDisplay(uint8_t del1ms, uint8_t del2ms)
