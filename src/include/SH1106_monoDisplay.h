@@ -12,6 +12,9 @@
   #include "ArduinoDelay.h"
 #endif
 
+namespace SH1106
+{
+
 constexpr uint8_t MAX_DISPLAY_PAGES{8};
 constexpr uint8_t MAX_DISPLAY_LINES{132};
 
@@ -85,5 +88,8 @@ private:
   I2cInterface& m_i2c;
   TimeInterface& m_time;
 };
+
+} // namespace SH1106
+
 
 #endif

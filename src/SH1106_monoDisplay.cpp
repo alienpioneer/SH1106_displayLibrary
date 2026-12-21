@@ -3,6 +3,9 @@
 
 // --------------------------------------- Essentials -------------------------------------------------------
 
+namespace SH1106
+{
+
 void SH1106_monoDisplay::setPage(uint8_t page)
 {
   if (page >= MAX_DISPLAY_PAGES)
@@ -507,3 +510,5 @@ uint8_t SH1106_monoDisplay::flipBits(uint8_t number)
 // {
 //   // TODO
 // }
+
+} // namespace SH1106

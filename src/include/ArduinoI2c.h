@@ -3,6 +3,8 @@
 
 #include "I2cInterface.h"
 
+namespace SH1106
+{
 
 class ArduinoI2c : public I2cInterface
 {
@@ -13,5 +15,8 @@ public:
 
     size_t read(uint8_t* buffer, uint8_t length) override;
 };
+
+} // namespace SH1106
+
 
 #endif // ArduionI2c_h

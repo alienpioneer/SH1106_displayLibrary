@@ -4,10 +4,15 @@
 #include <Arduino.h>
 #include "TimeInterface.h"
 
+namespace SH1106
+{
+
 class ArduinoDelay : public TimeInterface 
 {
 public:
   void waitMs(uint32_t ms) override { ::delay(ms); }
 };
+
+} // namespace SH1106
 
 #endif // ArduinoDelay_h

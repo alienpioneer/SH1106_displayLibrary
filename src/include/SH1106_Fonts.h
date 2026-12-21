@@ -2,6 +2,9 @@
 #include "SH1106_monoDisplay.h"
 #include "SH1106_Resources.h"
 
+namespace SH1106
+{
+
 const SH1106_monoDisplay::AsciiFontView terminalFont
 {
   &SH1106_RESOURCES::Terminal6x8[0][0],
@@ -17,3 +20,5 @@ const SH1106_monoDisplay::AsciiFontView terminalFont16
   22,
   32
 };
+
+} // namespace SH1106

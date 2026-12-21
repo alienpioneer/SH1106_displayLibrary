@@ -1,6 +1,9 @@
 #include "include/ArduinoI2c.h"
 #include <Wire.h>
 
+namespace SH1106
+{
+
 ArduinoI2c::ArduinoI2c(uint8_t device_address, int sda = -1, int scl = -1)
   : I2cInterface(device_address)
 {
@@ -84,3 +87,5 @@ size_t ArduinoI2c::read(uint8_t* buffer, uint8_t length)
 //   Wire.endTransmission();
 //   return bytesRead;
 // }
+
+} // namespace SH1106

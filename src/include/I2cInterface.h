@@ -4,6 +4,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+namespace SH1106
+{
+
 class I2cInterface 
 {
 public:
@@ -19,5 +22,8 @@ protected:
     uint8_t m_address{};
     const uint8_t MAX_BUFFER_SIZE;
 };
+
+} //namespace SH1106
+
 
 #endif //I2cInterface
