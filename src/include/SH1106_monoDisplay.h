@@ -68,14 +68,16 @@ public:
   void drawText(uint8_t column, uint8_t page, const char* text, const AsciiFontView& font);
   void drawText16(uint8_t column, uint8_t page, const char* text, const AsciiFontView& font);
   void drawTextWithOutline(uint8_t col, uint8_t page, const char* text, const AsciiFontView& font, bool reverse);
+  void drawNumber(uint8_t column, uint8_t page, int number, const uint8_t max_digits, const AsciiFontView& font);
+  void drawFloatNumber(uint8_t column, uint8_t page, float number, const uint8_t int_nr_of_digits, const uint8_t nr_of_decimals, const AsciiFontView& font);
 
   void drawImage(uint8_t column, uint8_t page, uint8_t width, uint8_t height,const uint8_t* img);
   void drawLine(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1);
-  // void drawNumber(uint8_t column, uint8_t page, int number);
 
 private:
   void drawPixel(uint8_t x, uint8_t y);
   void writeRamByte(uint8_t data);
+  void writeRamBuffer(char* stringBuffer, size_t size);
   void sendCommand(uint8_t command);
   size_t readRamData(uint8_t page, uint8_t column, size_t length);
   uint8_t flipBits(uint8_t number);

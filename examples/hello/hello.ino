@@ -8,7 +8,16 @@ SH1106::SH1106_monoDisplay display(i2c, timer);
 void setup() 
 {
   display.setupDC();
-  display.drawText(10, 3, "Hello", SH1106::terminalFont);
+
+  display.flipHorizontal(true);
+  display.flipVertical(true);
+  delay(100);
+
+  display.drawText(10, 1, "Hello", SH1106::terminalFont);
+
+  display.drawNumber(10, 4, -1983, 5, SH1106::terminalFont);
+  
+  display.drawFloatNumber(10, 6, -19.839, 3, 3, SH1106::terminalFont);
 }
 
 void loop() 
