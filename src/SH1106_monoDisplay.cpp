@@ -6,7 +6,11 @@
 namespace SH1106
 {
 
-void SH1106_monoDisplay::setPage(uint8_t page)
+/*
+A page is a row of 132 columns, each column having 8 pixels - one byte.
+1 byte is the smallest write unit.
+*/
+void SH1106_monoDisplay::setPage(const uint8_t page)
 {
   if (page >= MAX_DISPLAY_PAGES)
   {
@@ -19,10 +23,11 @@ void SH1106_monoDisplay::setPage(uint8_t page)
   m_i2c.write(buffer, 2);
 }
 
-void SH1106_monoDisplay::setColumn(uint8_t col)
+
+void SH1106_monoDisplay::setColumn(const uint8_t column)
 {
-  uint8_t col_LOW = static_cast<uint8_t>(col&0x0F);
-  uint8_t col_HIGH = static_cast<uint8_t>(((col>>4)&0x0F) + 0x10);
+  uint8_t col_LOW = static_cast<uint8_t>(column&0x0F);
+  uint8_t col_HIGH = static_cast<uint8_t>(((column>>4)&0x0F) + 0x10);
 
   uint8_t buffer[3];
 
@@ -33,11 +38,17 @@ void SH1106_monoDisplay::setColumn(uint8_t col)
   m_i2c.write(buffer, 3);
 }
 
+
 void SH1106_monoDisplay::setPageColumn(uint8_t page, uint8_t column)
 {
-  if (page >= MAX_DISPLAY_PAGES)
+  if (page > MAX_DISPLAY_PAGES)
   {
-    return;
+    page = MAX_DISPLAY_PAGES;
+  }
+
+  if (column > MAX_DISPLAY_COLUMNS)
+  {
+    column = MAX_DISPLAY_COLUMNS-1;
   }
 
   uint8_t col_LOW = static_cast<uint8_t>(column & 0x0F);
@@ -54,12 +65,7 @@ void SH1106_monoDisplay::setPageColumn(uint8_t page, uint8_t column)
 }
 
 
-void SH1106_monoDisplay::writeRamBuffer(char* stringBuffer, size_t size)
-{
-  //TODO
-}
-
-void SH1106_monoDisplay::writeRamByte(uint8_t data)
+void SH1106_monoDisplay::writeRamDataByte(uint8_t data)
 {
   uint8_t buffer[2];
 
@@ -72,7 +78,7 @@ void SH1106_monoDisplay::writeRamByte(uint8_t data)
 /*
 Sends a single command byte
 */
-void SH1106_monoDisplay::sendCommand(uint8_t command)
+void SH1106_monoDisplay::sendCommand(const uint8_t command)
 {  
   uint8_t buffer[2];
 
@@ -87,7 +93,7 @@ TODO
 */
 size_t SH1106_monoDisplay::readRamData(uint8_t page, uint8_t column, size_t length)
 {
-  if (length >= MAX_DISPLAY_LINES*MAX_DISPLAY_PAGES)
+  if (length >= MAX_DISPLAY_COLUMNS*MAX_DISPLAY_PAGES)
   {
     return 0;
   }
@@ -125,19 +131,27 @@ void SH1106_monoDisplay::endReadCommand()
 
 // --------------------------------------- Clearing -------------------------------------------------------
 
-void SH1106_monoDisplay::clearPage(uint8_t column, uint8_t page)
+/*
+Clear a page of 1 byte x 132 (MAX_DISPLAY_COLUMNS)
+*/
+void SH1106_monoDisplay::clearPage(uint8_t page)
 {
+  if (page > MAX_DISPLAY_PAGES)
+  {
+    page = MAX_DISPLAY_PAGES;
+  }
+
   const uint8_t I2C_MAX_BUFFER_SIZE = m_i2c.getBufferSize();
   // One byte from the max buffer is reserved for the address
   uint8_t buffer[I2C_MAX_BUFFER_SIZE-1];
 
-  setPageColumn(page, column);
-
   // Total data to be sent, without commands bytes
-  uint8_t bytesToWrite = MAX_DISPLAY_LINES-column;
+  uint8_t bytesToWrite = MAX_DISPLAY_COLUMNS;
 
   // One byte is used by the address and one for the command
   const uint8_t WIRE_PAYLOAD_SIZE = I2C_MAX_BUFFER_SIZE-2;
+
+  setPageColumn(page, 0);
 
   uint8_t chunkSize = 0;
 
@@ -158,25 +172,31 @@ void SH1106_monoDisplay::clearPage(uint8_t column, uint8_t page)
 
     bytesToWrite -= chunkSize;
   }
-
 }
 
-void SH1106_monoDisplay::clearRow(int8_t column, uint8_t page, uint8_t length_columns)
-{
-  //clears one page row from the coordinated for the specified length
-  setPageColumn(page, column);
 
-  for(uint8_t j = column; j < (column+length_columns); j++)
+void SH1106_monoDisplay::clearRow(int8_t startColumn, uint8_t page, uint8_t lengthColumns)
+{
+  if ((startColumn + lengthColumns) > MAX_DISPLAY_COLUMNS)
   {
-    writeRamByte(0x00);
+    lengthColumns = MAX_DISPLAY_COLUMNS - startColumn;
+  }
+
+  //clears one page row from the coordinated for the specified length
+  setPageColumn(page, startColumn);
+
+  for(uint8_t j = startColumn; j < (startColumn + lengthColumns); j++)
+  {
+    writeRamDataByte(0x00);
   }
 }
+
 
 void SH1106_monoDisplay::clearScreen()
 {
   for(uint8_t i = 0; i < MAX_DISPLAY_PAGES; i++)
   {
-    clearPage(0, i);
+    clearPage(i);
   }
 }
 
@@ -266,18 +286,18 @@ void SH1106_monoDisplay::blinkDisplay(uint8_t del1ms, uint8_t del2ms)
 
 // --------------------------------------- TEXT -------------------------------------------------------
 
-// TODO Have a buffer and write from the buffer
-// Draw a null terminated string
-void SH1106_monoDisplay::drawText(uint8_t col, uint8_t page, const char* text, const AsciiFontView& font)
+/*
+  Draws a null terminated string
+  TODO Handle errors
+*/
+void SH1106_monoDisplay::drawText(uint8_t column, uint8_t page, const char* text, const AsciiFontView& font)
 {
   if (text == nullptr)
   {
     return;
   }
 
-  setPageColumn(page, col);
-
-  for(size_t i=0; text[i] != '\0'; i++ )     // Draw every character from text
+  for(size_t i = 0; text[i] != '\0'; i++ )     // Draw every character from text
   {
     const uint8_t code = static_cast<uint8_t>(text[i]);
     if (code < font.firstCharacterCode)
@@ -291,67 +311,53 @@ void SH1106_monoDisplay::drawText(uint8_t col, uint8_t page, const char* text, c
       continue;
     } 
 
-    for(uint8_t j =0; j<font.bytesPerGlyph; j++) // Draw every character from text
+    // k increments the page
+    for (uint8_t k = 0; k < font.heightPages; k++)
     {
-      const uint8_t data = font.readGlyphByte(glyphIndex, j);
-      writeRamByte(data);    
+      // build a buffer per page, allocate maximum to avoid division
+      uint8_t buffer[font.widthColumns+1];
+      buffer[0] = 0x40;
+      uint8_t index = 1;
+
+      uint8_t j = k;
+      while (j < font.bytesPerGlyph)
+      {
+        buffer[index] = font.readGlyphByte(glyphIndex, j);
+        j = j+font.heightPages;
+        index++;
+      }
+
+      setPageColumn(page+k, column);
+      // The current content length is the index
+      m_i2c.write(buffer, index);
     }
+
+    // widthColumns is the total glyph byte count across all pages.
+    column += font.widthColumns;
   }
+
 }
 
-void SH1106_monoDisplay::drawText16(uint8_t col, uint8_t page, const char* text, const AsciiFontView& font)
+/*
+TODO Modify accordingly
+*/
+void SH1106_monoDisplay::drawTextWithOutline(uint8_t column, uint8_t page, const char* text, const AsciiFontView& font, bool reverse)
 {
   if (text == nullptr)
   {
     return;
   }
 
-  for(size_t i=0; text[i] != '\0'; i++)
-  {
-    const uint8_t code = static_cast<uint8_t>(text[i]);
-    if (code < font.firstCharacterCode)
-    {
-      continue;
-    } 
-
-    const size_t glyphIndex = code - font.firstCharacterCode;
-    if (glyphIndex >= font.glyphCount)
-    {
-      continue;
-    } 
-
-    for(size_t j =0; j<font.bytesPerGlyph; j=j+2)
-    {
-      setPageColumn(page, col);
-      uint8_t data = font.readGlyphByte(glyphIndex, j);
-      writeRamByte(data);
-
-      setPageColumn(page+1, col);
-      data = font.readGlyphByte(glyphIndex, j+1);
-      writeRamByte(data);
-
-      col++;
-    } 
-  }
-}
-
-void SH1106_monoDisplay::drawTextWithOutline(uint8_t col, uint8_t page, const char* text, const AsciiFontView& font, bool reverse)
-{
-  if (text == nullptr)
-  {
-    return;
-  }
-
-  setPageColumn(page, col-1);
+  setPageColumn(page, column-1);
 
   if (reverse)
   {
-    writeRamByte(0xFF);
+    writeRamDataByte(0xFF);
   }
   else
   {
-    writeRamByte(0x00);
-    setColumn(col);
+    writeRamDataByte(0x00);
+    setColumn(column);
   }
 
   for(size_t i=0; text[i] != '\0'; i++ )  // Draw every character from text
@@ -378,20 +384,21 @@ void SH1106_monoDisplay::drawTextWithOutline(uint8_t col, uint8_t page, const ch
         data = flipBits(data);
       }
         
-      writeRamByte(data);    
+      writeRamDataByte(data);    
     }
   }
 
   if (reverse)
   {
-    writeRamByte(0xFF);
+    writeRamDataByte(0xFF);
   }
   else
   {
-    writeRamByte(0x00);
+    writeRamDataByte(0x00);
   }
     
 }
+
 
 /*
 max_digits is the max number of digits, including leading zeros
@@ -410,6 +417,7 @@ void SH1106_monoDisplay::drawNumber(uint8_t column, uint8_t page, int number, co
     lenght = max_digits-1;
   }
 
+  // Fill buffer from LSD to MSD
   while(i < lenght)
   {
     const uint8_t asciiDigit = static_cast<uint8_t>(number % 10) + '0';
@@ -429,13 +437,20 @@ void SH1106_monoDisplay::drawNumber(uint8_t column, uint8_t page, int number, co
 
   i = max_digits-1;
 
+  // TODO Draw in a single buffer
+  // TODO Adapt to every font
+
   while(i >= 0)
   {
-    for(uint8_t j =0; j < font.bytesPerGlyph; j++) // Draw every character
+
+
+    for(uint8_t j =0; j < font.bytesPerGlyph; j++) // Draw every column
     {
       const uint8_t data = font.readGlyphByte(digits[i], j);
-      writeRamByte(data);    
+      writeRamDataByte(data);    
     }
+
+
     i--;
   }
 }
@@ -444,9 +459,14 @@ void SH1106_monoDisplay::drawNumber(uint8_t column, uint8_t page, int number, co
 MAX 4 decimals
 nr_of_digits is the max number of digits for the integer part, including leading zeros
 ex: nr = 23.245, number_of_decimals = 2, nr_of_digits = 4 -> 0023.24
+TODO Handle errors, handle point on multiple pages
 */
-void SH1106_monoDisplay::drawFloatNumber(uint8_t column, uint8_t page, float number, const uint8_t int_nr_of_digits, const uint8_t nr_of_decimals, const AsciiFontView& font)
+void SH1106_monoDisplay::drawFloatNumber(uint8_t column, uint8_t page, float number, const uint8_t int_nr_of_digits, uint8_t nr_of_decimals, const AsciiFontView& font)
 {
+  if (nr_of_decimals > 4)
+  {
+    nr_of_decimals = 4;
+  }
   const uint16_t dec_mult[4] = {10, 100, 1000, 10000};
 
   int16_t integer_part = static_cast<int16_t>(number);
@@ -456,7 +476,7 @@ void SH1106_monoDisplay::drawFloatNumber(uint8_t column, uint8_t page, float num
   {
     number = -number;
   }
-  
+
   uint16_t decimal_part = static_cast<uint16_t>(number+0.5f);
 
   drawNumber(column, page, integer_part, int_nr_of_digits, font);
@@ -465,7 +485,7 @@ void SH1106_monoDisplay::drawFloatNumber(uint8_t column, uint8_t page, float num
   for(uint8_t j =0; j < font.bytesPerGlyph; j++) 
   {
     const uint8_t data = font.readGlyphByte('.'- font.firstCharacterCode, j);
-    writeRamByte(data);    
+    writeRamDataByte(data);    
   }
 
   drawNumber(column+(int_nr_of_digits+1)*font.bytesPerGlyph, page, decimal_part, nr_of_decimals, font);
@@ -491,45 +511,46 @@ void SH1106_monoDisplay::drawPixel(uint8_t x, uint8_t y)
 
   if (nb_bytes_read >=1)
   {
-    writeRamByte((0x01<<pixel_page_pos)|m_readBuffer[0]);
+    writeRamDataByte((0x01<<pixel_page_pos)|m_readBuffer[0]);
   }
   // TODO Update errno code in case of failure?
 }
 
-void SH1106_monoDisplay::drawBar(uint8_t page, uint8_t col, uint8_t offset, uint8_t len, int delay )
+/*
+Draw a progress bar with the specified delay
+*/
+int SH1106_monoDisplay::drawBar(uint8_t column, uint8_t page, uint32_t delay_ms, uint8_t length, uint8_t sizePages)
 {
-  // draw a progress bar with the specified delay
-  
-  setPageColumn(page, col+offset);
+  int error = 0;
 
-  for(uint8_t j=0;j<len;j++)
+  if((column + length) > MAX_DISPLAY_COLUMNS)
   {
-    writeRamByte(0xFF);
-    m_time.waitMs(delay);
+    length = MAX_DISPLAY_COLUMNS;
+    error = -2;
   }
+
+  if((page+sizePages) > MAX_DISPLAY_PAGES)
+  {
+    sizePages = MAX_DISPLAY_PAGES;
+    error = -3;
+  }
+
+  for(uint8_t i=0; i<length; i++)
+  {
+    for(uint8_t j=0; j<sizePages; j++)
+    {
+      setPageColumn(page+j, column+i);
+      writeRamDataByte(0xFF);
+    }
+    m_time.waitMs(delay_ms);
+  }
+
+  return error;
 }
 
-void SH1106_monoDisplay::drawBar16(uint8_t page, uint8_t col, uint8_t len, int delay )
-{
-  // draw a progress bar on two pages (rows) with the specified delay
-  
-  setPage(page);
-  setColumn(col);
-
-  for(uint8_t j=0;j<len;j++)
-  {
-    setPage(page);
-    setColumn(col);
-    writeRamByte(0xFF);
-    setPage(page+1);
-    setColumn(col);
-    writeRamByte(0xFF);
-    col++;
-    m_time.waitMs(delay);
-  }
-}
-
-
+/*
+TODO Optimize with a single buffer
+*/
 void SH1106_monoDisplay::drawImage(uint8_t col, uint8_t page, uint8_t width, uint8_t height, const uint8_t* img )
 {
   // height is in bytes 
@@ -541,14 +562,15 @@ void SH1106_monoDisplay::drawImage(uint8_t col, uint8_t page, uint8_t width, uin
     for(uint8_t h =0; h<height ; h++)
     {
       setPageColumn(page-h, col+w);
-      writeRamByte(0x00); 
+      writeRamDataByte(0x00); 
 
       setPageColumn(page-h, col+w);
-      writeRamByte(img[i]);
+      writeRamDataByte(img[i]);
       i++;
      }
   }
 }
+
 
 void SH1106_monoDisplay::drawLine(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1)
 {
