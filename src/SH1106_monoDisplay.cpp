@@ -23,7 +23,6 @@ void SH1106_monoDisplay::setPage(const uint8_t page)
   m_i2c.write(buffer, 2);
 }
 
-
 void SH1106_monoDisplay::setColumn(const uint8_t column)
 {
   uint8_t col_LOW = static_cast<uint8_t>(column&0x0F);
@@ -37,7 +36,6 @@ void SH1106_monoDisplay::setColumn(const uint8_t column)
 
   m_i2c.write(buffer, 3);
 }
-
 
 void SH1106_monoDisplay::setPageColumn(uint8_t page, uint8_t column)
 {
@@ -64,15 +62,14 @@ void SH1106_monoDisplay::setPageColumn(uint8_t page, uint8_t column)
   m_i2c.write(buffer, 4);
 }
 
-
-void SH1106_monoDisplay::writeRamDataByte(uint8_t data)
+bool SH1106_monoDisplay::writeRamDataByte(uint8_t data)
 {
   uint8_t buffer[2];
 
   buffer[0] = 0x40;
   buffer[1] = data;
 
-  m_i2c.write(buffer, 2);
+  return m_i2c.write(buffer, 2);
 }
 
 /*
@@ -174,7 +171,6 @@ void SH1106_monoDisplay::clearPage(uint8_t page)
   }
 }
 
-
 void SH1106_monoDisplay::clearRow(int8_t startColumn, uint8_t page, uint8_t lengthColumns)
 {
   if ((startColumn + lengthColumns) > MAX_DISPLAY_COLUMNS)
@@ -191,7 +187,6 @@ void SH1106_monoDisplay::clearRow(int8_t startColumn, uint8_t page, uint8_t leng
   }
 }
 
-
 void SH1106_monoDisplay::clearScreen()
 {
   for(uint8_t i = 0; i < MAX_DISPLAY_PAGES; i++)
@@ -201,7 +196,6 @@ void SH1106_monoDisplay::clearScreen()
 }
 
 // --------------------------------------- Operations -------------------------------------------------------
-
 
 void SH1106_monoDisplay::setupDC()
 {
@@ -276,201 +270,209 @@ void SH1106_monoDisplay::flipVertical(bool flip)
     
 }
 
-void SH1106_monoDisplay::blinkDisplay(uint8_t del1ms, uint8_t del2ms)
+void SH1106_monoDisplay::blinkDisplay(uint32_t timeOn_ms, uint32_t timeOff_ms)
 {
   setDisplayOff(true);
-  m_time.waitMs(del1ms);
+  m_time.waitMs(timeOff_ms);
   setDisplayOff(false);
-  m_time.waitMs(del2ms);
+  m_time.waitMs(timeOn_ms);
 }
 
 // --------------------------------------- TEXT -------------------------------------------------------
 
 /*
-  Draws a null terminated string
-  TODO Handle errors
+
 */
-void SH1106_monoDisplay::drawText(uint8_t column, uint8_t page, const char* text, const AsciiFontView& font)
+int SH1106_monoDisplay::drawCharacter(uint8_t column, uint8_t page, const char character, const AsciiFontView& font, bool reverse)
 {
+  if (!isFontValid(font))
+  {
+    return -10;
+  }
+
+  const uint8_t code = static_cast<uint8_t>(character);
+  if (code < font.firstCharacterCode)
+  {
+    return -11;
+  } 
+
+  const size_t glyphIndex = code - font.firstCharacterCode;
+  if (glyphIndex >= font.glyphCount)
+  {
+    return -12;
+  } 
+
+  uint8_t data = 0;
+
+  // k increments the page
+  for (uint8_t k = 0; k < font.heightPages; k++)
+  {
+    // Build a buffer per page
+    uint8_t buffer[font.widthColumns+1];
+    buffer[0] = 0x40;
+    uint8_t index = 1;
+
+    uint8_t j = k;
+    // Fill glyph buffer
+    while (j < font.bytesPerGlyph)
+    {
+      data = font.readGlyphByte(glyphIndex, j);
+
+      if (reverse)
+      {
+        data = flipBits(data);
+      }
+
+      buffer[index] = data;
+      j = j+font.heightPages;
+      index++;
+    }
+
+    setPageColumn(page+k, column);
+
+    // The current content length is the index
+    if( !m_i2c.write(buffer, index) )
+    {
+      return -14;
+    }
+  }
+
+  return 0;
+}
+
+/*
+  Draws a null terminated string
+*/
+int SH1106_monoDisplay::drawText(uint8_t column, uint8_t page, const char* text, const AsciiFontView& font, bool outline)
+{ 
   if (text == nullptr)
   {
-    return;
+    return -1;
+  }
+
+  int result = 0;
+
+  if (outline)
+  {
+    // Draw start vertical line
+    for (uint8_t k = 0; k < font.heightPages; k++)
+    { 
+      setPageColumn(page+k, column-1);
+      writeRamDataByte(0xFF);
+    }
   }
 
   for(size_t i = 0; text[i] != '\0'; i++ )     // Draw every character from text
   {
-    const uint8_t code = static_cast<uint8_t>(text[i]);
-    if (code < font.firstCharacterCode)
+    result = drawCharacter(column, page, text[i], font, outline);
+
+    if(result < 0)
     {
-      continue;
-    } 
-
-    const size_t glyphIndex = code - font.firstCharacterCode;
-    if (glyphIndex >= font.glyphCount)
-    {
-      continue;
-    } 
-
-    // k increments the page
-    for (uint8_t k = 0; k < font.heightPages; k++)
-    {
-      // build a buffer per page, allocate maximum to avoid division
-      uint8_t buffer[font.widthColumns+1];
-      buffer[0] = 0x40;
-      uint8_t index = 1;
-
-      uint8_t j = k;
-      while (j < font.bytesPerGlyph)
-      {
-        buffer[index] = font.readGlyphByte(glyphIndex, j);
-        j = j+font.heightPages;
-        index++;
-      }
-
-      setPageColumn(page+k, column);
-      // The current content length is the index
-      m_i2c.write(buffer, index);
+      break;
     }
 
     // widthColumns is the total glyph byte count across all pages.
     column += font.widthColumns;
   }
 
+  return result;
 }
 
 /*
-TODO Modify accordingly
-*/
-void SH1106_monoDisplay::drawTextWithOutline(uint8_t column, uint8_t page, const char* text, const AsciiFontView& font, bool reverse)
-{
-  if (text == nullptr)
-  {
-    return;
-  }
-
-  setPageColumn(page, column-1);
-
-  if (reverse)
-  {
-    writeRamDataByte(0xFF);
-  }
-  else
-  {
-    writeRamDataByte(0x00);
-    setColumn(column);
-  }
-
-  for(size_t i=0; text[i] != '\0'; i++ )  // Draw every character from text
-  {
-
-    const uint8_t code = static_cast<uint8_t>(text[i]);
-    if (code < font.firstCharacterCode)
-    {
-      continue;
-    } 
-
-    const size_t glyphIndex = code - font.firstCharacterCode;
-    if (glyphIndex >= font.glyphCount)
-    {
-      continue;
-    } 
-
-    for(uint8_t j =0; j<font.bytesPerGlyph; j++) // Draw glyph
-    {
-      uint8_t data = font.readGlyphByte(glyphIndex, j);
-
-      if (reverse)
-      {
-        data = flipBits(data);
-      }
-        
-      writeRamDataByte(data);    
-    }
-  }
-
-  if (reverse)
-  {
-    writeRamDataByte(0xFF);
-  }
-  else
-  {
-    writeRamDataByte(0x00);
-  }
-    
-}
-
-
-/*
-max_digits is the max number of digits, including leading zeros
+max_digits is the max number of digits to be displayed, including leading zeros
+Negative values use one position for the minus sign. 
+Higher-order digits are dropped if the magnitude does not fit.
 ex: nr = 23, nr_of_digits = 4 -> 0023
+ex: nr = 1234, nr_of_digits = 2 -> 34
 */
-void SH1106_monoDisplay::drawNumber(uint8_t column, uint8_t page, int number, const uint8_t max_digits, const AsciiFontView& font)
+int SH1106_monoDisplay::drawNumber(uint8_t column, uint8_t page, int number, const uint8_t max_digits, const AsciiFontView& font, bool outline)
 {
-  char digits[max_digits];
-  uint8_t lenght = max_digits;
-  int8_t i = 0;
+  char digitsBuffer[max_digits];
+  uint8_t length = max_digits;
+  int8_t index = 0;
+
+  int result = 0;
 
   if (number < 0)
   {
     number *=-1;
-    digits[max_digits-1] = '-'- font.firstCharacterCode;
-    lenght = max_digits-1;
+    digitsBuffer[max_digits-1] = '-';
+    length = max_digits-1;
   }
 
-  // Fill buffer from LSD to MSD
-  while(i < lenght)
+  // Fill buffer from LSD to MSD with the corresponding ascii character
+  // If length is greater, leading zeros are automatically added since 0 % 10 = 0
+  while(index < length)
   {
-    const uint8_t asciiDigit = static_cast<uint8_t>(number % 10) + '0';
-    const uint8_t glyphIndex = asciiDigit - font.firstCharacterCode;
-
-    if (glyphIndex >= font.glyphCount)
-    {
-      continue;
-    } 
-
-    digits[i] = glyphIndex; 
+    digitsBuffer[index] = static_cast<char>(number % 10) + '0'; 
     number = number / 10;
-    i++;
+    index++;
+  }
+
+  if (outline)
+  {
+    // Draw start vertical line
+    for (uint8_t k = 0; k < font.heightPages; k++)
+    { 
+      setPageColumn(page+k, column-1);
+      writeRamDataByte(0xFF);
+    }
   }
 
   setPageColumn(page, column);
 
-  i = max_digits-1;
+  index = max_digits-1;
 
-  // TODO Draw in a single buffer
-  // TODO Adapt to every font
-
-  while(i >= 0)
+  // Draw every digit from the buffer in reverse order
+  while(index >= 0)
   {
-
-
-    for(uint8_t j =0; j < font.bytesPerGlyph; j++) // Draw every column
+    result = drawCharacter( column, page, digitsBuffer[index], font, outline);
+    if(result < 0)
     {
-      const uint8_t data = font.readGlyphByte(digits[i], j);
-      writeRamDataByte(data);    
+      break;
     }
 
-
-    i--;
+    // widthColumns is the total glyph byte count across all pages.
+    column += font.widthColumns;
+    index--;
   }
+
+  if (outline)
+  {
+    // Draw end vertical line
+    for (uint8_t k = 0; k < font.heightPages; k++)
+    { 
+      setPageColumn(page+k, column);
+      writeRamDataByte(0xFF);
+    }
+  }
+
+  return result;
 }
 
 /*
 MAX 4 decimals
 nr_of_digits is the max number of digits for the integer part, including leading zeros
 ex: nr = 23.245, number_of_decimals = 2, nr_of_digits = 4 -> 0023.24
-TODO Handle errors, handle point on multiple pages
 */
-void SH1106_monoDisplay::drawFloatNumber(uint8_t column, uint8_t page, float number, const uint8_t int_nr_of_digits, uint8_t nr_of_decimals, const AsciiFontView& font)
+int SH1106_monoDisplay::drawFloatNumber(uint8_t column, uint8_t page, float number, const uint8_t int_nr_of_digits, uint8_t nr_of_decimals, const AsciiFontView& font, bool outline)
 {
   if (nr_of_decimals > 4)
   {
     nr_of_decimals = 4;
   }
-  const uint16_t dec_mult[4] = {10, 100, 1000, 10000};
+
+  int result = 0;
+
+  if (column + (int_nr_of_digits + nr_of_decimals)*font.widthColumns)
+  {
+
+  }
+
+  const uint16_t decimal_multiplier[4] = {10, 100, 1000, 10000};
 
   int16_t integer_part = static_cast<int16_t>(number);
-  number = (number-integer_part)*dec_mult[nr_of_decimals-1];
+  number = (number-integer_part)*decimal_multiplier[nr_of_decimals-1];
 
   if(number < 0.0)
   {
@@ -479,19 +481,51 @@ void SH1106_monoDisplay::drawFloatNumber(uint8_t column, uint8_t page, float num
 
   uint16_t decimal_part = static_cast<uint16_t>(number+0.5f);
 
-  drawNumber(column, page, integer_part, int_nr_of_digits, font);
-
-  // Draw '.'
-  for(uint8_t j =0; j < font.bytesPerGlyph; j++) 
+  if (outline)
   {
-    const uint8_t data = font.readGlyphByte('.'- font.firstCharacterCode, j);
-    writeRamDataByte(data);    
+    // Draw start vertical line
+    for (uint8_t k = 0; k < font.heightPages; k++)
+    { 
+      setPageColumn(page+k, column-1);
+      writeRamDataByte(0xFF);
+    }
   }
 
-  drawNumber(column+(int_nr_of_digits+1)*font.bytesPerGlyph, page, decimal_part, nr_of_decimals, font);
+  result = drawNumber(column, page, integer_part, int_nr_of_digits, font, outline);
+
+  if (result < 0)
+  {
+    return result;
+  }
+
+  uint8_t columnOffset = column+int_nr_of_digits*font.widthColumns;
+
+  // Draw '.'
+  result = drawCharacter(columnOffset, page, '.', font, outline);
+
+  if (result < 0)
+  {
+    return result;
+  }
+
+  columnOffset += font.widthColumns; 
+
+  result = drawNumber(columnOffset, page, decimal_part, nr_of_decimals, font, outline);
+
+  if (outline)
+  {
+    // Draw end vertical line
+    for (uint8_t k = 0; k < font.heightPages; k++)
+    { 
+      setPageColumn(page+k, column);
+      writeRamDataByte(0xFF);
+    }
+  }
+
+  return result;
 }
 
-// --------------------------------------- Drawing -------------------------------------------------------
+// --------------------------------------- DRAWING -------------------------------------------------------
 
 /*
 Draw a pixel at the exact (x,y) position
@@ -613,5 +647,23 @@ uint8_t SH1106_monoDisplay::flipBits(uint8_t number)
 	return flipped_number;
 }
 
+bool SH1106_monoDisplay::isFontValid(const AsciiFontView& font)
+{
+  if (font.data == nullptr ||
+      font.glyphCount == 0 ||
+      font.bytesPerGlyph == 0 ||
+      font.widthColumns == 0 ||
+      font.heightPages == 0)
+  {
+    return false;
+  }
+
+  if (font.widthColumns > MAX_DISPLAY_COLUMNS || font.heightPages > MAX_DISPLAY_PAGES)
+  {
+    return false;
+  }
+
+  return font.bytesPerGlyph == static_cast<size_t>(font.widthColumns * font.heightPages);
+}
 
 } // namespace SH1106

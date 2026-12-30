@@ -13,46 +13,39 @@ void setup()
   display.flipVertical(true);
   delay(100);
 
-  // Serial.begin(115200);
+  Serial.begin(115200);
 
-  // uint8_t heightPages = 1;
-  // uint8_t widthColumns = 10;
+  // Draw progress bar
+  int result = display.drawBar(0, 0, 10, 132, 1);
 
-  // for (uint8_t k = 0; k < heightPages; k++)
-  // {
-  //   Serial.println(" ");
-  //   Serial.print("Page ");
-  //   Serial.println(k);
+  delay(1000);
 
-  //   uint8_t j = k;
-  //   while (j < widthColumns)
-  //   {
-  //     Serial.print("Column ");Serial.println(j);
-  //     j = j+heightPages;
-  //   }
+  Serial.println(result);
 
-  //   Serial.println("Write Page");
-  // }
+  // Draw test on 2 pages
+  result = display.drawText(10, 2, "Hello", SH1106::terminalFont16);
 
-  int result = display.drawBar(0, 0, 50, 132, 8);
+  Serial.println(result);
 
-  delay(1);
+  // Draw text with outline
+  result = display.drawText(80, 4, "test", SH1106::terminalFont, true);
 
-  display.clearRow(40, 6, 132);
-  display.clearPage(7);
+  Serial.println(result);
 
-  // Serial.println(result);
+  // Draw integer number with outline
+  result = display.drawNumber(10, 6, -1983, 6, SH1106::terminalFont, true);
 
-  // display.drawText(10, 2, "Hello", SH1106::terminalFont16);
+  Serial.println(result);
 
-  // display.drawText(10, 6, "Hello", SH1106::terminalFont);
+  // Draw float number
+  result = display.drawFloatNumber(10, 7, -19.839, 3, 3, SH1106::terminalFont);
 
-  // display.drawNumber(10, 5, -1983, 5, SH1106::terminalFont);
-  
-  // display.drawFloatNumber(10, 7, -19.839, 3, 3, SH1106::terminalFont);
+  Serial.println(result);
+
 }
-
 
 void loop() 
 {
+  // turn on/ off display to make it blink
+  display.blinkDisplay(2000, 1000);
 }

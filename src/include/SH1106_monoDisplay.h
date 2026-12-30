@@ -53,17 +53,13 @@ public:
 
   SH1106_monoDisplay(I2cInterface& i2cImpl, TimeInterface& timeImpl)
     : m_i2c{i2cImpl}, m_time{timeImpl} {};
-    
-  void setPageColumn(const uint8_t page, const uint8_t column);
-  void setPage(uint8_t page);
-  void setColumn(uint8_t column);
   
   void setupDC();
   void setDisplayOff(bool onOff);
   void setReverseDisplay(bool reverse);
   void flipHorizontal(bool remap);
   void flipVertical(bool flip);
-  void blinkDisplay(uint8_t timeOn_ms, uint8_t timeOff_ms);
+  void blinkDisplay(uint32_t timeOn_ms, uint32_t timeOff_ms);
 
   void clearScreen();
   void clearPage(uint8_t page);
@@ -71,24 +67,31 @@ public:
 
   int drawBar(uint8_t column, uint8_t page, uint32_t delay_ms, uint8_t length=MAX_DISPLAY_COLUMNS, uint8_t sizePages=1);
 
-  void drawText(uint8_t column, uint8_t page, const char* text, const AsciiFontView& font);
-  void drawTextWithOutline(uint8_t col, uint8_t page, const char* text, const AsciiFontView& font, bool reverse);
-  
-  void drawNumber(uint8_t column, uint8_t page, int number, const uint8_t max_digits, const AsciiFontView& font);
-  void drawFloatNumber(uint8_t column, uint8_t page, float number, const uint8_t int_nr_of_digits, uint8_t nr_of_decimals, const AsciiFontView& font);
+  int drawText(uint8_t column, uint8_t page, const char* text, const AsciiFontView& font, bool outline = false);
+
+  int drawNumber(uint8_t column, uint8_t page, int number, const uint8_t max_digits, const AsciiFontView& font, bool outline=false);
+  int drawFloatNumber(uint8_t column, uint8_t page, float number, const uint8_t int_nr_of_digits, uint8_t nr_of_decimals, const AsciiFontView& font, bool outline = false);
 
   void drawImage(uint8_t column, uint8_t page, uint8_t width, uint8_t height,const uint8_t* img);
   void drawLine(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1);
 
 private:
   void drawPixel(uint8_t x, uint8_t y);
-  void writeRamDataByte(uint8_t data);
-  void sendCommand(uint8_t command);
-  size_t readRamData(uint8_t page, uint8_t column, size_t length);
-  uint8_t flipBits(uint8_t number);
+  int drawCharacter(uint8_t column, uint8_t page, const char character, const AsciiFontView& font, bool reverse = false);
 
+  void setPageColumn(const uint8_t page, const uint8_t column);
+  void setPage(uint8_t page);
+  void setColumn(uint8_t column);
+
+  bool writeRamDataByte(uint8_t data);
+  void sendCommand(uint8_t command);
+
+  size_t readRamData(uint8_t page, uint8_t column, size_t length);
   void startReadCommand();
   void endReadCommand();
+
+  uint8_t flipBits(uint8_t number);
+  bool isFontValid(const AsciiFontView& font);
 
 private:
   uint8_t m_readBuffer[MAX_DISPLAY_COLUMNS * MAX_DISPLAY_PAGES] = {};
