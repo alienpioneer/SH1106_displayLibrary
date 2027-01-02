@@ -66,19 +66,17 @@ public:
   void clearPage(uint8_t page);
   void clearRow(int8_t startColumn, uint8_t page, uint8_t lengthColumns=MAX_DISPLAY_COLUMNS);
 
-  int drawBar(uint8_t column, uint8_t page, uint32_t delay_ms, uint8_t length=MAX_DISPLAY_COLUMNS, uint8_t sizePages=1);
-
+  int drawCharacter(uint8_t column, uint8_t page, const char character, const AsciiFontView& font, bool reverse = false);
   int drawText(uint8_t column, uint8_t page, const char* text, const AsciiFontView& font, bool outline = false);
-
   int drawNumber(uint8_t column, uint8_t page, int number, const uint8_t max_digits, const AsciiFontView& font, bool outline=false);
   int drawFloatNumber(uint8_t column, uint8_t page, float number, const uint8_t int_nr_of_digits, uint8_t nr_of_decimals, const AsciiFontView& font, bool outline = false);
 
+  int drawBar(uint8_t column, uint8_t page, uint32_t delay_ms, uint8_t length=MAX_DISPLAY_COLUMNS, uint8_t sizePages=1);
   void drawImage(uint8_t column, uint8_t page, uint8_t width, uint8_t height,const uint8_t* img);
   void drawLine(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1);
 
 private:
   void drawPixel(uint8_t x, uint8_t y);
-  int drawCharacter(uint8_t column, uint8_t page, const char character, const AsciiFontView& font, bool reverse = false);
 
   void setPageColumn(const uint8_t page, const uint8_t column);
   void setPage(uint8_t page);

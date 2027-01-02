@@ -31,6 +31,8 @@ void setup()
 
   Serial.println(result);
 
+  result = display.drawCharacter(120, 4, 'U', SH1106::terminalFont16, false);
+
   // Draw integer number with outline
   result = display.drawNumber(10, 6, -1983, 6, SH1106::terminalFont, true);
 
