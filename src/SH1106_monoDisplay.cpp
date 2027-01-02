@@ -39,9 +39,9 @@ void SH1106_monoDisplay::setColumn(const uint8_t column)
 
 void SH1106_monoDisplay::setPageColumn(uint8_t page, uint8_t column)
 {
-  if (page > MAX_DISPLAY_PAGES)
+  if (page >= MAX_DISPLAY_PAGES)
   {
-    page = MAX_DISPLAY_PAGES;
+    page = MAX_DISPLAY_PAGES-1;
   }
 
   if (column > MAX_DISPLAY_COLUMNS)
@@ -133,9 +133,9 @@ Clear a page of 1 byte x 132 (MAX_DISPLAY_COLUMNS)
 */
 void SH1106_monoDisplay::clearPage(uint8_t page)
 {
-  if (page > MAX_DISPLAY_PAGES)
+  if (page >= MAX_DISPLAY_PAGES)
   {
-    page = MAX_DISPLAY_PAGES;
+    page = MAX_DISPLAY_PAGES-1;
   }
 
   const uint8_t I2C_MAX_BUFFER_SIZE = m_i2c.getBufferSize();
@@ -189,14 +189,9 @@ void SH1106_monoDisplay::clearRow(int8_t startColumn, uint8_t page, uint8_t leng
 
 void SH1106_monoDisplay::clearScreen(uint8_t startPage, uint8_t endPage)
 {
-  if (endPage > MAX_DISPLAY_PAGES)
+  if (endPage >= MAX_DISPLAY_PAGES)
   {
-    endPage = MAX_DISPLAY_PAGES;
-  }
-
-  if (startPage < 0)
-  {
-    startPage = 0;
+    endPage = MAX_DISPLAY_PAGES-1;
   }
 
   for(uint8_t i = startPage; i <= endPage; i++)
@@ -587,9 +582,9 @@ int SH1106_monoDisplay::drawBar(uint8_t column, uint8_t page, uint32_t delay_ms,
     error = -2;
   }
 
-  if((page+sizePages) > MAX_DISPLAY_PAGES)
+  if((page+sizePages) >= MAX_DISPLAY_PAGES)
   {
-    sizePages = MAX_DISPLAY_PAGES;
+    sizePages = MAX_DISPLAY_PAGES-page;
     error = -3;
   }
 

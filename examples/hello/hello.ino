@@ -41,6 +41,9 @@ void setup()
 
   Serial.println(result);
 
+  // int result = display.drawBar(0, 0, 10, 132, 10);
+  // display.clearScreen();
+
 }
 
 void loop() 

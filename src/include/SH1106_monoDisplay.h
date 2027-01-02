@@ -15,8 +15,9 @@
 namespace SH1106
 {
 
-constexpr uint8_t MAX_DISPLAY_PAGES{8};
+constexpr uint8_t MAX_DISPLAY_PAGES{8}; // Page indexes go from 0 to 7
 constexpr uint8_t MAX_DISPLAY_COLUMNS{132};
+constexpr uint8_t PIXELS_PER_COLUMN{8};
 
 class SH1106_monoDisplay
 {
@@ -61,7 +62,7 @@ public:
   void flipVertical(bool flip);
   void blinkDisplay(uint32_t timeOn_ms, uint32_t timeOff_ms);
 
-  void clearScreen(uint8_t startPage=0, uint8_t endPage=MAX_DISPLAY_PAGES);
+  void clearScreen(uint8_t startPage=0, uint8_t endPage=MAX_DISPLAY_PAGES-1);
   void clearPage(uint8_t page);
   void clearRow(int8_t startColumn, uint8_t page, uint8_t lengthColumns=MAX_DISPLAY_COLUMNS);
 
