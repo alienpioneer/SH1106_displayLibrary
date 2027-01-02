@@ -187,9 +187,19 @@ void SH1106_monoDisplay::clearRow(int8_t startColumn, uint8_t page, uint8_t leng
   }
 }
 
-void SH1106_monoDisplay::clearScreen()
+void SH1106_monoDisplay::clearScreen(uint8_t startPage, uint8_t endPage)
 {
-  for(uint8_t i = 0; i < MAX_DISPLAY_PAGES; i++)
+  if (endPage > MAX_DISPLAY_PAGES)
+  {
+    endPage = MAX_DISPLAY_PAGES;
+  }
+
+  if (startPage < 0)
+  {
+    startPage = 0;
+  }
+
+  for(uint8_t i = startPage; i <= endPage; i++)
   {
     clearPage(i);
   }
@@ -352,13 +362,20 @@ int SH1106_monoDisplay::drawText(uint8_t column, uint8_t page, const char* text,
 
   int result = 0;
 
+  uint8_t outlineBorder = 0x00;
+
   if (outline)
+  {
+    outlineBorder = 0xFF;
+  }
+
+  if (column > 0)
   {
     // Draw start vertical line
     for (uint8_t k = 0; k < font.heightPages; k++)
     { 
       setPageColumn(page+k, column-1);
-      writeRamDataByte(0xFF);
+      writeRamDataByte(outlineBorder);
     }
   }
 
@@ -409,13 +426,20 @@ int SH1106_monoDisplay::drawNumber(uint8_t column, uint8_t page, int number, con
     index++;
   }
 
+  uint8_t outlineBorder = 0x00;
+
   if (outline)
+  {
+    outlineBorder = 0xFF;
+  }
+
+  if (column > 0)
   {
     // Draw start vertical line
     for (uint8_t k = 0; k < font.heightPages; k++)
     { 
       setPageColumn(page+k, column-1);
-      writeRamDataByte(0xFF);
+      writeRamDataByte(outlineBorder);
     }
   }
 
@@ -437,13 +461,13 @@ int SH1106_monoDisplay::drawNumber(uint8_t column, uint8_t page, int number, con
     index--;
   }
 
-  if (outline)
+  if (column < MAX_DISPLAY_COLUMNS)
   {
     // Draw end vertical line
     for (uint8_t k = 0; k < font.heightPages; k++)
     { 
       setPageColumn(page+k, column);
-      writeRamDataByte(0xFF);
+      writeRamDataByte(outlineBorder);
     }
   }
 

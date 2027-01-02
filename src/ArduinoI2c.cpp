@@ -4,7 +4,7 @@
 namespace SH1106
 {
 
-ArduinoI2c::ArduinoI2c(uint8_t device_address, int sda = -1, int scl = -1)
+ArduinoI2c::ArduinoI2c(uint8_t device_address, uint32_t clockSpeed, int sda, int scl)
   : I2cInterface(device_address)
 {
 #ifdef MSP430
@@ -12,7 +12,7 @@ ArduinoI2c::ArduinoI2c(uint8_t device_address, int sda = -1, int scl = -1)
 #endif
 
   // Set i2c cloack from the default 100KHz to 400 kHz
-  Wire.setClock(400000);
+  Wire.setClock(clockSpeed);
   
 #ifdef WEMOS
   Wire.begin(sda,scl);

@@ -61,7 +61,7 @@ public:
   void flipVertical(bool flip);
   void blinkDisplay(uint32_t timeOn_ms, uint32_t timeOff_ms);
 
-  void clearScreen();
+  void clearScreen(uint8_t startPage=0, uint8_t endPage=MAX_DISPLAY_PAGES);
   void clearPage(uint8_t page);
   void clearRow(int8_t startColumn, uint8_t page, uint8_t lengthColumns=MAX_DISPLAY_COLUMNS);
 
